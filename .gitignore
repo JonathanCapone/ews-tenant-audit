@@ -1,0 +1,6 @@
+# Audit output contains tenant data. Never commit it.
+EWS-Audit-Output/
+Reports/
+*.csv
+*.json
+*.html

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Read-only Exchange Online & Entra ID audit for the April 2027 EWS shutdown. (v1.0.1)
+    Read-only Exchange Online & Entra ID audit for the April 2027 EWS shutdown. (v1.0.2)
 .DESCRIPTION
     Audits Exchange Online organization EWS settings (EwsEnabled, EwsAllowedAppIDs, legacy
     EwsApplicationAccessPolicy), finds every app that can or does use EWS, and outputs an
@@ -14,6 +14,11 @@
       - It appears in the Microsoft 365 admin center EWS usage report (-UsageReportCsvPath)
 
     100% READ-ONLY. Makes zero tenant modifications.
+
+    Permissions: a read-only Entra role (Directory Readers or Global Reader) and a read-only
+    Exchange role (Global Reader or View-Only Organization Management). Microsoft Graph
+    PowerShell asks for one scope, Directory.Read.All, which an admin must consent to once
+    per tenant if it hasn't been already.
 .PARAMETER OutputDir
     Directory where HTML, CSV, and JSON reports will be written. Default: .\EWS-Audit-Output
 .PARAMETER UsageReportCsvPath
@@ -44,7 +49,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$ScriptVersion           = "1.0.1"
+$ScriptVersion           = "1.0.2"
 $ExoResourceAppId        = "00000002-0000-0ff1-ce00-000000000000" # Office 365 Exchange Online
 $GraphResourceAppId      = "00000003-0000-0000-c000-000000000000" # Microsoft Graph
 $EwsFullAccessAppRoleId  = "dc890d15-9560-4a4c-9b7f-a736ec74ec40" # full_access_as_app
@@ -226,10 +231,18 @@ else {
         $AllowedAppIds = @($rawAllowed -split "," | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ } | Select-Object -Unique)
     }
 
-    Write-Host "[2/6] Checking Microsoft Graph connection (Read-Only scopes)..." -ForegroundColor Green
+    Write-Host "[2/6] Checking Microsoft Graph connection (read-only scope: Directory.Read.All)..." -ForegroundColor Green
     $mgCtx = Get-MgContext
     if (-not $mgCtx) {
-        Connect-MgGraph -Scopes "Application.Read.All", "Directory.Read.All", "DelegatedPermissionGrant.Read.All" -NoWelcome
+        # Directory.Read.All is the least-privileged scope for listing delegated permission grants,
+        # and it also covers reading service principals and app role assignments.
+        Connect-MgGraph -Scopes "Directory.Read.All" -NoWelcome
+    }
+    else {
+        $ctxScopes = @(Get-PropValue $mgCtx "Scopes" | Where-Object { $_ })
+        if ($ctxScopes.Count -gt 0 -and -not ($ctxScopes | Where-Object { $_ -match '^Directory\.(Read|ReadWrite)\.All$' })) {
+            Write-Warning "The current Microsoft Graph session doesn't include Directory.Read.All, so some reads may fail. Run Disconnect-MgGraph and rerun the audit to sign in with the right scope."
+        }
     }
 
     $UsageLookup = @{}

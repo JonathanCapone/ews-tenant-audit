@@ -38,9 +38,9 @@ Try it without a tenant first: `.\Invoke-EwsTenantAudit.ps1 -DemoMode`
 
 **Several tenants?** The script reuses any Exchange Online and Graph session that's already open. Run `Disconnect-ExchangeOnline -Confirm:$false; Disconnect-MgGraph` between tenants, and check the tenant name at the top of each report.
 
-**Permissions:** Global Reader (or View-Only Organization Management plus read access to Entra ID apps) is enough. Graph asks for `Application.Read.All`, `Directory.Read.All` and `DelegatedPermissionGrant.Read.All`.
+**Permissions (read-only):** Directory Readers or Global Reader in Entra ID, and Global Reader or View-Only Organization Management in Exchange Online. Microsoft Graph PowerShell signs in with one scope, `Directory.Read.All`. If nobody in your tenant has used Graph PowerShell with that scope before, an admin has to consent to it once (read-only roles can't). If your role can't run the Exchange RBAC check, the report says so and the rest still completes.
 
-**Tested on:** Windows PowerShell 5.1 and PowerShell 7.7.
+**Tested on:** Windows PowerShell 5.1 and PowerShell 7.7.0, using mocked Exchange Online and Graph cmdlets. If something behaves differently in your tenant, please open an issue.
 
 ## Limits
 
